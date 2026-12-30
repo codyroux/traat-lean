@@ -60,25 +60,24 @@ lemma varSubst_dom_cases (x : Var) (t : Term) :
   have h := varSubst_dom_subset x t
   grind
 
+@[simp]
+lemma varUnify_get_eq_varSubst (x : Var) (t : Term) (h₁ : varUnify x t |>.isSome) :
+  (varUnify x t).get h₁ = varSubst x t := by
+  unfold varUnify
+  exact Option.get_ite' _
+
 lemma varUnify_dom_subset (x : Var) (t : Term) (h : varUnify x t |>.isSome) :
   (varUnify x t |>.get h).dom ⊆ {x} := by
-  simp only [dom, varUnify, ne_eq, Option.get_ite', varSubst, ite_eq_right_iff, Classical.not_imp,
-    Set.subset_singleton_iff, Set.mem_setOf_eq, and_imp, forall_eq, implies_true]
+  rw [varUnify_get_eq_varSubst]
+  exact varSubst_dom_subset x t
 
 @[simp]
 lemma varUnify_self (x : Var) (h : varUnify x (var x) |>.isSome) :
   (varUnify x (var x)).get h = idSubst := by
+  rw [varUnify_get_eq_varSubst]
   funext y
-  by_cases h : y = x
-  . simp only [varUnify, ne_eq, h, Option.get_ite', varSubst_self,
-    idSubst]
-  . simp only [varUnify, ne_eq, Option.get_ite', h, not_false_eq_true,
-    varSubst_of_ne]
+  by_cases hy : y = x <;> simp [varSubst, idSubst, hy]
 
-@[simp]
-lemma varUnify_get_eq_varSubst (x : Var) (t : Term) (h₁ : varUnify x t |>.isSome) :
-  (varUnify x t).get h₁ = varSubst x t := by
-  funext; simp only [varUnify, ne_eq, Option.get_ite']
 
 lemma varUnify_unifies (x : Var) (t : Term) (h : varUnify x t |>.isSome) :
   (varUnify x t).get h x = t.apply ((varUnify x t).get h) := by
@@ -88,10 +87,9 @@ lemma varUnify_unifies (x : Var) (t : Term) (h : varUnify x t |>.isSome) :
   case _ =>
     have h₂ : Disjoint ((varUnify x t).get h).dom t.vars := by
       grind [varUnify_dom_subset]
-    rw [Term.apply_eq_of_disjoint_dom]; simp only [varUnify, ne_eq, Option.get_ite', varSubst_self]; trivial
+    rw [Term.apply_eq_of_disjoint_dom]; simp only [varUnify_get_eq_varSubst, varSubst_self]; trivial
   case _ h =>
-    simp only [varUnify, h, ne_eq, not_true_eq_false, and_false, Option.get_ite', varSubst_self,
-      ↓reduceIte, Option.get_some, apply]
+    simp only [varUnify_get_eq_varSubst, h, varSubst_self, apply]
 
 lemma varUnify_mgu_aux (x : Var) (t : Term) (σ : Subst)
   (hasUnifier : σ x = t.apply σ)
@@ -149,12 +147,12 @@ lemma Subst.join_comm_of_disjoint (σ₁ σ₂ : Subst) (disj : Disjoint σ₁.d
   . simp only [Set.disjoint_left] at *
     grind
   . simp only [h]
-    simp only [dom] at *; grind only [usr Set.mem_setOf_eq]
+    simp only [dom] at *; grind only [= Set.mem_setOf_eq]
 
 @[simp]
 lemma Subst.join_dom (σ₁ σ₂ : Subst) : (σ₁.join σ₂).dom = σ₁.dom ∪ σ₂.dom := by
   simp only [join, dom, setOf, Union.union, Set.union, Membership.mem, Set.Mem]
-  funext x; grind
+  ext x; simp only [Set.mem_setOf_eq, Set.mem_union]; grind
 
 @[simp]
 lemma Subst.scomp_dom_subset (σ₁ σ₂ : Subst) : (σ₁.scomp σ₂).dom ⊆ σ₁.dom ∪ σ₂.dom := by
@@ -196,7 +194,6 @@ lemma constrVars_apply_subset (l : List (Term × Term)) (σ : Subst)
   revert codom_inc; induction l <;> simp [constrVars, Subst.map₂]
   case _ head tail ih =>
     intros codom_inc
-    rw [Finset.union_subset_iff, Finset.union_subset_iff]
     apply And.intro
     . grind only [= Finset.subset_iff, apply_vars_subset]
     . apply And.intro; grind only [= Finset.subset_iff, apply_vars_subset]
@@ -245,7 +242,7 @@ noncomputable def ltState (st : UnifyState) : ℕ × ℕ × ℕ :=
 
 lemma Finset.card_lt_card_of_le_of_mem_not_mem α (s s' : Finset α) (x : α) :
   s ≤ s' → x ∈ s' → x ∉ s → s.card < s'.card := by
-  simp; intros; apply Finset.card_lt_card; grind
+  intros; apply Finset.card_lt_card; grind
 
 @[grind →]
 lemma varUnify_isSome_of_unifyStep
@@ -583,7 +580,7 @@ lemma SubstUnifier.of_scomp_of_disjoint (σ₁ σ₂ σ₃ : Subst)
   . have h':(x ∉ σ₁.dom) := by grind only [= Set.disjoint_left]
     have h'' := h₂ x
     simp only [scomp] at h''; simp only [dom] at h'
-    grind only [usr Set.mem_setOf_eq, apply]
+    grind only [= Set.mem_setOf_eq, apply]
   . simp only [dom, ne_eq, Set.mem_setOf_eq, Decidable.not_not] at h; grind only [apply]
 
 -- disjointness doesn't appear in the paper proof, annoyingly
@@ -669,9 +666,9 @@ lemma constrVars_apply_varSubst_subset x t l : constrVars ((varSubst x t).map₂
     simp
     have h₁ := vars_apply_varSubst_subset x t u₁
     have h₂ := vars_apply_varSubst_subset x t u₂
-    apply Finset.union_subset
+    constructor
     . grind
-    . apply Finset.union_subset
+    . constructor
       . grind only [= Finset.subset_iff, = Finset.mem_union, = Finset.mem_sdiff]
       . have h' : -- hmpf
          constrVars (List.map (fun x_1 => (x_1.1.apply (varSubst x t), x_1.2.apply (varSubst x t))) tl) =
