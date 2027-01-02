@@ -553,7 +553,7 @@ by
     simp only [RX] at r_x_y
     simp only [RX] at r_x_z
     -- ugh this is tedious. Probably there's some nuclear tactic here (grind?)
-    cases r_x_y <;> cases r_x_z <;> simp [*] at *
+    cases r_x_y <;> cases r_x_z <;> try simp [*] at *
     . exists X.a; simp; grind
     . exists X.a; try constructor
       . constructor
@@ -566,10 +566,10 @@ by
         constructor
       . constructor
     . case inr h1 h2 =>
-      cases h1 <;> cases h2 <;> simp [*] at *
+      cases h1 <;> cases h2 <;> try simp [*] at *
       . exists X.c; repeat constructor
       . case inr h1 h2 =>
-        cases h1 <;> cases h2 <;> simp [*] at *
+        cases h1 <;> cases h2 <;> try simp [*] at *
         . exists X.b; repeat constructor
         . exists X.d; constructor
           . constructor; simp only [RX, true_and, reduceCtorEq, false_and, or_self, or_false]; right; trivial
@@ -634,7 +634,7 @@ by
   intros x y z red_x_y red_x_z
   have h := eq_or_trans_clos_of_refl_trans_clos red_x_z
   cases h
-  . case a.inl h =>
+  . case inl h =>
     simp only [← h]
     exists y ; simp; grind
   . apply conf' x y z <;> simp at * <;> grind

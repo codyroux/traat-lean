@@ -406,7 +406,9 @@ theorem Reduces.exists_rewriteAt {ℛ : Rules} (t t' : RTerm ℛ) (red : t ~> t'
     exists ⟨l, r⟩; apply And.intro; trivial
     exists []; exists σ; exists rfl
     simp only [Rule.matchesAt, Rule.matchesHead, Position.get, Rule.rewriteAt, Rule.rewriteHead,
-      substAt, and_self]
+      Term.substAt, and_self]
+    refine ⟨trivial, ?_⟩
+    cases h : l.apply σ <;> rfl
   case _ ih =>
     let ⟨r, ⟨mem, ⟨p, ⟨σ, ⟨h, eq⟩⟩⟩⟩⟩ := ih
     exists r; apply And.intro; trivial
@@ -1287,7 +1289,7 @@ theorem PreCritJoinableWC {ℛ : Rules}
 -- breaks abstraction of `Var`.
 private def getStringPrefix (avoid : Finset Var) (h : avoid.Nonempty) : String :=
   let avoidLen : Finset ℕ := avoid.image String.length
-  let max := avoidLen.max' (by simp [avoidLen]; exact h)
+  let max := avoidLen.max' (Finset.image_nonempty.mpr h)
   List.replicate (max+1) '_' |> String.ofList
 
 -- Magic. Needs to be injective!
@@ -1308,28 +1310,28 @@ def freshVarInv (renamed : Var) (avoid : Finset Var) : Var :=
 
 lemma freshVar_not_mem
   : freshVar x S ∉ S := by
-  simp [freshVar]
-  by_cases h:(S.Nonempty) <;> simp only [h]
-  . simp only [getStringPrefix]
-    intro h'
-    have h' := Finset.mem_image_of_mem String.length h'
-    simp at h'
-    have ⟨a, h'⟩ := h'
-    have h'' : ∀ b ∈ S, b.length < (Finset.image String.length S).max' (by simp; exact h) + 1 := by
-      intros b mem
-      have h : (String.length b ∈ Finset.image String.length S) := by simp only [Finset.mem_image]; exists b
-      have h := Finset.le_max' _ _ h
-      grind only
-    have h'' := h'' a h'.1
-    grind only
-  . simp only [Finset.not_nonempty_iff_eq_empty] at h; simp only [h, Finset.notMem_empty,
-    not_false_eq_true]
+  by_cases h : S.Nonempty
+  · have hf : freshVar x S = (getStringPrefix S h ++ (show String from x) : String) := by
+      exact dite_eq_left h
+    intro hx
+    have hx' : (getStringPrefix S h ++ (show String from x) : String) ∈ S := hf ▸ hx
+    have hlen := Finset.mem_image_of_mem (α := Var) String.length hx'
+    have hm : (getStringPrefix S h ++ (show String from x)).length ≤
+        (Finset.image String.length S).max' (Finset.image_nonempty.mpr h) :=
+      Finset.le_max' _ _ hlen
+    rw [String.length_append (getStringPrefix S h) x] at hm
+    simp only [getStringPrefix, String.length_ofList, List.length_replicate] at hm
+    omega
+  · have hf : freshVar x S = x := by
+      exact dite_eq_right h
+    exact fun hx => h ⟨x, hf ▸ hx⟩
 
 lemma freshVar_inv_inv :
   freshVarInv (freshVar x S) S = x := by
   simp [freshVar, freshVarInv]
-  by_cases h:S.Nonempty <;> simp only [h, ↓reduceDIte, String.toList_append, String.length_toList,
-    List.drop_left', String.ofList_toList]
+  by_cases h:S.Nonempty <;> simp only [h, ↓reduceDIte]
+  rw [String.toList_append (s := getStringPrefix S h) (t := x), List.drop_left' String.length_toList]
+  exact String.ofList_toList (s := x)
 
 lemma freshVar_distinct
   (neq : x ≠ y)

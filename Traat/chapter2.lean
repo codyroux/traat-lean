@@ -126,9 +126,9 @@ match t with
 
 def Term.respectArity (a : Arity) (t : Term) := respectArity_N a 0 t
 
-#eval Term.respectArity (fun f => if f = "f" then 2 else if f = "g" then 1 else 0) ("f" @@ ("g" @@ var "x") @@ (var "y"))
+#eval Term.respectArity (fun f => let s : String := f; if s = "f" then 2 else if s = "g" then 1 else 0) ("f" @@ ("g" @@ var "x") @@ (var "y"))
 
-#eval Term.respectArity (fun f => if f = "f" then 2 else if f = "g" then 1 else 0) ("f" @@ ("g" @@ var "x"))
+#eval Term.respectArity (fun f => let s : String := f; if s = "f" then 2 else if s = "g" then 1 else 0) ("f" @@ ("g" @@ var "x"))
 
 abbrev Ctxt := Set FormalEq
 
@@ -177,7 +177,8 @@ abbrev ExampleDom := ℕ ⊕ (ℕ → ℕ) ⊕ (ℕ → ℕ → ℕ)
 
 instance ExampleModel : Model ExampleDom where
   interp f :=
-    match f with
+    let s : String := f
+    match s with
     | "+" => Sum.inr (Sum.inr Nat.add)
     | "×" => Sum.inr (Sum.inr Nat.add)
     | "S" => Sum.inr (Sum.inl Nat.succ)
@@ -260,7 +261,7 @@ lemma CtxtRel.congr (Γ : Ctxt) (t₁ t₂ u₁ u₂ : Term) :
   CtxtRel Γ t₁ t₂ → CtxtRel Γ u₁ u₂ → CtxtRel Γ (t₁ @@ u₁) (t₂ @@ u₂) := by
   grind [CtxtRel]
 
-instance SetoidCtx (Γ : Ctxt) : Setoid Term where
+abbrev SetoidCtx (Γ : Ctxt) : Setoid Term where
   r := CtxtRel Γ
   iseqv := EqCtxRel Γ
 
